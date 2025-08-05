@@ -1,0 +1,72 @@
+-- loader_main.lua（高精度モード統合版）
+
+-- NotificationLibrary 読み込み
+local notif_url = "https://raw.githubusercontent.com/hellohellohell012321/TALENTLESS/main/notif_lib.lua"
+local NotificationLibrary = loadstring(game:HttpGet(notif_url))()
+
+-- load.lua（曲データやノートなど）
+local load_url = "https://raw.githubusercontent.com/hellohellohell012321/TALENTLESS/main/load.lua"
+local songData = loadstring(game:HttpGet(load_url))()
+
+-- GUI や初期設定など（既存コード）
+
+-- 🎵 高精度モード統合パート
+_G.errorMargin = 0  -- 誤差をゼロに
+local RunService = game:GetService("RunService")
+local VIM = game:GetService("VirtualInputManager")
+
+local function preciseWait(seconds)
+    local target = os.clock() + seconds
+    while os.clock() < target do
+        RunService.Heartbeat:Wait()
+    end
+end
+
+local function beatsToSeconds(beats, bpm)
+    return (60 / bpm) * beats
+end
+
+function rest(beats, bpm)
+    preciseWait(beatsToSeconds(beats, bpm))
+end
+
+function pressnote(noteKey, beats, bpm)
+    VIM:SendKeyEvent(true, noteKey, false, game)
+    preciseWait(0.05)
+    VIM:SendKeyEvent(false, noteKey, false, game)
+    rest(beats, bpm)
+end
+
+-- あなたの既存 noteMappings / velocityMap ロジックのまま使えます
+
+-- 曲再生ループ
+spawn(function()
+    -- 成功音を鳴らして通知
+    wait(0.3)
+    local sound = Instance.new("Sound", workspace)
+    sound.SoundId = "rbxassetid://6493287948"
+    sound:Play()
+    NotificationLibrary:notify("ロード成功", "曲の読み込みに成功しました！")
+
+    -- メイン再生ループ開始
+    for _, noteEvent in ipairs(songData) do
+        if _G.STOPIT then break end
+
+        -- noteEvent: {noteKey = Enum.KeyCode.X, beats = 0.25}
+        pressnote(noteEvent.noteKey, noteEvent.beats, songData.bpm)
+    end
+
+    -- 曲終了時の処理
+    sound:Play()
+    NotificationLibrary:notify("再生完了", "曲が終わりました")
+    if script.Parent and script.Parent:FindFirstChildWhichIsA("ScreenGui") then
+        script.Parent.ScreenGui:Destroy()
+    end
+end)
+
+-- GUI 部分はそのまま維持
+-- Pause / Resume / Stop / BPM 調整 / ErrorMargin UI などのハンドリング
+
+-- 例: BPM 表示更新 & イベント
+-- UI の bpmLabel.Text = tostring(songData.bpm)
+-- ↑BPM は script 内全体で一貫して使われます
